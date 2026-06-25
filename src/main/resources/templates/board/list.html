@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>게시판</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="container">
+    <h1> 게시글 목록 </h1>
+
+    <div class="toolbar">
+        <span></span>
+        <a th:href="@{/boards/write}" class="btn">글쓰기</a>
+    </div>
+<table class="board-list">
+    <thead>
+    <tr>
+        <th>번호</th>
+        <th>제목</th>
+        <th>작성자</th>
+        <th>조회</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="board:${boards}">
+        <td th:text="${boardStat.count}">1</td>
+        <td th:text="${board.title}">제목</td>
+        <td th:text="${board.writer}">작성자</td>
+        <td>[[${board.viewCount}]]</td>
+    </tr>
+    </tbody>
+</table>
+</div>
+</body>
+</html>
