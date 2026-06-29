@@ -1,36 +1,47 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ko">
 <head>
     <meta charset="UTF-8">
     <title>게시판</title>
-    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 <body>
-<div class="container">
-    <h1> 게시글 목록 </h1>
+<header class="topbar">
+    <a class="brand" th:href="@{/}">게시글</a>
+    <nav class="menu">
+        <a th:href="@{/boards}">목록</a>
+    </nav>
+</header>
 
+<div class="container">
     <div class="toolbar">
-        <span></span>
-        <a th:href="@{/boards/write}" class="btn">글쓰기</a>
+        <h2>게시글 목록</h2>
+        <a class="btn" th:href="@{/boards/write}">글쓰기</a>
     </div>
-<table class="board-list">
-    <thead>
-    <tr>
-        <th>번호</th>
-        <th>제목</th>
-        <th>작성자</th>
-        <th>조회</th>
-    </tr>
-    </thead>
-    <tbody>
-    <tr th:each="board:${boards}">
-        <td th:text="${boardStat.count}">1</td>
-        <td th:text="${board.title}">제목</td>
-        <td th:text="${board.writer}">작성자</td>
-        <td>[[${board.viewCount}]]</td>
-    </tr>
-    </tbody>
-</table>
+
+    <table class="board-list">
+        <thead>
+        <tr>
+            <th class="center" style="width:60px">번호</th>
+            <th>제목</th>
+            <th>작성자</th>
+            <th>작성일</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="board : ${boards}">
+            <td class="center" th:text="${board.id}"></td>
+            <td>
+                <a th:href="@{/boards/{id}(id=${board.id})}" th:text="${board.title}"></a>
+            </td>
+            <td th:text="${board.writer}"></td>
+            <td th:text="${#temporals.format(board.createdAt, 'yyyy-MM-dd')}"></td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(boards)}">
+            <td colspan="4" class="center">등록된 게시글이 없습니다.</td>
+        </tr>
+        </tbody>
+    </table>
 </div>
 </body>
 </html>
