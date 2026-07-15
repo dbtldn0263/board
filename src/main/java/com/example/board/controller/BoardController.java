@@ -1,8 +1,10 @@
 package com.example.board.controller;
 
 import com.example.board.domain.Board;
-import com.example.board.service.BoardsService;
-import lombok.Getter;
+import com.example.board.domain.Member;
+import com.example.board.dto.BoardForm;
+import com.example.board.service.BoardService;
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,83 +15,115 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @Slf4j
-@RequiredArgsConstructor  // 생성자를 주입 받겠다는 어노테이션 (아래의 코드가 필요 없음)
+@RequiredArgsConstructor    // 생성자 주입
 @RequestMapping("/boards")
 @Controller
-
 public class BoardController {
 	
-	// Controller는 Service에 의존하기 때문에 불러와야함
-	private final BoardsService boardsService;
+	private final BoardService boardService;
 	
-	// 생성자 주입
-//	@Autowired
-//	public BoardController(BoardsService boardsService) {   // BoardsService를 파라미터로 받음
-//		this.boardsService = boardsService;
-//	}
+	// 세션에서 로그인 회원 정보를 꺼낸다. 없으면 null
+	private Member loginMember(HttpSession session) {
+		return (Member) session.getAttribute("loginMember");
+	}
 	
 	// 글 목록
-	@GetMapping // boards로 가게 하기 위해 사용 ()작성 안해도 됨
+	@GetMapping
 	public String list(Model model) {
-		model.addAttribute("boards",boardsService.getList());
+		model.addAttribute("boards", boardService.getList());
 		return "board/list";
 	}
 	
-	// 글 쓰기 화면 이동
+	// 글쓰기 화면 이동 (로그인 필요)
 	@GetMapping("/write")
-	public String writeForm() {
+	public String writeForm(HttpSession session, Model model) {
+		if (loginMember(session) == null) {
+			// 로그인 안함 -> 로그인 페이지로 리다이렉트
+			return "redirect:/login";
+		}
+		model.addAttribute("boardForm", new BoardForm());
 		return "board/write";
 	}
 	
-	// 글 쓰기 처리
+	// 글쓰기 처리
 	@PostMapping("/write")
-	public String write(@ModelAttribute Board board) {
-		log.info("글쓰기 처리");
-		log.info("제목: {}", board.getTitle());
-		log.info("작성자: {}", board.getWriter());
-		log.info("내용: {}", board.getContent());
-		boardsService.write(board);
+	public String write(
+			@ModelAttribute("boardForm") BoardForm boardForm,
+			HttpSession session) {
+		Member member = loginMember(session);
+		if (member == null) {
+			return "redirect:/login";
+		}
+		boardService.write(boardForm, member.getLoginId());
 		return "redirect:/boards";
 	}
 	
-	
-	
-	// 메서드 정의 및 return
-	
 	// 글 상세보기
 	@GetMapping("/{id}")
-	public String detail(@PathVariable Long id , Model model) {
+	public String detail(@PathVariable Long id, Model model) {
 		// id로 Board를 받아온다.
-		Board board = boardsService.getById(id);
 		// model에 담아서 리턴
-		model.addAttribute("board", board);
+		model.addAttribute("board", boardService.getDetailAndIncreaseView(id));
 		return "board/detail";
 	}
 	
-	// 글 수정 화면 이동
+	// 글 수정 화면 이동 (작성자 본인만)
 	@GetMapping("/{id}/edit")
-	public String editForm(@PathVariable Long id , Model model) {
+	public String editForm(
+			@PathVariable Long id,
+			HttpSession session,
+			Model model) {
+		Member login = loginMember(session);
+		// 로그인 하지 않았을 때
+		if (login == null) {
+			return "redirect:/login?redirectUrl=/boards/" + id + "/edit";
+		}
+		// 작성자와 로그인 사용자가 다를 때
+		if (!boardService.isOwner(id, login.getLoginId())) {
+			return "redirect:/boards/" + id;
+		}
+		
 		// id로 Board를 받아온다.
-		Board board = boardsService.getById(id);
-		// model에 담아서 리턴
+		Board board = boardService.getById(id);
 		model.addAttribute("board", board);
 		return "board/edit";
 	}
 	
 	// 글 수정 처리
 	@PostMapping("/{id}/edit")
-	public String edit(@PathVariable Long id, @ModelAttribute Board board) {
+	public String edit(@PathVariable Long id,
+					   @ModelAttribute("boardForm") BoardForm boardForm,
+					   HttpSession session) {
+		Member login = loginMember(session);
+		// 로그인 하지 않았을 때
+		if (login == null) {
+			return "redirect:/login?redirectUrl=/boards/" + id;
+		}
+		// 로그인 한 사용자가 작성자와 같은지 확인
+		if (!boardService.isOwner(id, login.getLoginId())) {
+			return "redirect:/boards/" + id;
+		}
 		// 서비스 클래스의 수정 메서드를 호출
-		boardsService.update(id, board);
+		boardService.update(id, boardForm);
 		return "redirect:/boards";
 	}
 	
 	// 글 삭제
 	@PostMapping("/{id}/delete")
-	public String delete(@PathVariable Long id) {
+	public String delete(@PathVariable Long id,
+						 HttpSession session) {
+		log.info("게시글 삭제, {}", id);
+		Member login = loginMember(session);
+		// 로그인 하지 않았을 때
+		if (login == null) {
+			return "redirect:/login?redirectUrl=/boards/" + id;
+		}
+		// 로그인 한 사용자가 작성자와 같은지 확인
+		if (!boardService.isOwner(id, loginMember(session).getLoginId())) {
+			return "redirect:/boards/" + id;
+		}
 		// 서비스 클래스의 삭제 메서드를 호출
-		boardsService.delete(id);
+		boardService.delete(id);
 		return "redirect:/boards";
 	}
-	
 }
